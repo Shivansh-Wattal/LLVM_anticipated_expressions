@@ -398,19 +398,37 @@ flowchart TD
 | `not_anticipated_for_loop` | 0 | 0 | 10 | 10 |
 | `not_anticipated_switch` | 0 | 0 | 12 | 12 |
 
-The pass was built from the unmodified patch and run on every function in [TEST.md](TEST.md), using an LLVM 23 development build. All 49 `CHECK` lines hold. They were checked with a small script that follows FileCheck's rules, because FileCheck itself was not installed.
+The pass was built from the source files in this repository and run on every function in [TEST.md](TEST.md), using an LLVM 23 development build. All 49 `CHECK` lines hold. They were checked with a small script that follows FileCheck's rules, because FileCheck itself was not installed.
 
 ## Running it
 
-From an `llvm-project` checkout:
+The pass is built as part of LLVM, so you need an `llvm-project` checkout. Run the commands below from its top folder.
+
+**1. Copy the two new files.** Replace `/path/to/repo` with the location of this repository.
 
 ```bash
-git apply /path/to/0001-Anticipated-Expression-Pass.patch
+cp /path/to/repo/HoistAnticipatedExpressions.h llvm/include/llvm/Transforms/Scalar/
+cp /path/to/repo/HoistAnticipatedExpressions.cpp llvm/lib/Transforms/Scalar/
+```
+
+**2. Register the pass.** Add one line to each of these LLVM files, next to the similar lines already there:
+
+| File in `llvm-project` | Line to add |
+|---|---|
+| `llvm/lib/Passes/PassBuilder.cpp` | `#include "llvm/Transforms/Scalar/HoistAnticipatedExpressions.h"` |
+| `llvm/lib/Passes/PassRegistry.def` | `FUNCTION_PASS("hoist-anticipated-expressions", HoistAnticipatedExpressionsPass())` |
+| `llvm/lib/Transforms/Scalar/CMakeLists.txt` | `HoistAnticipatedExpressions.cpp` |
+
+This repository has full copies of these three files with the line already added. Use them to see where each line goes. Copying them over your own is only safe if your checkout is the same LLVM version, because the rest of each file changes between versions.
+
+**3. Build `opt` and `FileCheck`.**
+
+```bash
 cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 ninja -C build opt FileCheck
 ```
 
-Copy the code from [TEST.md](TEST.md), without the ` ``` ` lines, into `test.ll`, then:
+**4. Run the tests.** Copy the code from [TEST.md](TEST.md), without the ` ``` ` lines, into `test.ll`, then:
 
 ```bash
 build/bin/opt -passes=hoist-anticipated-expressions -S test.ll | build/bin/FileCheck test.ll
